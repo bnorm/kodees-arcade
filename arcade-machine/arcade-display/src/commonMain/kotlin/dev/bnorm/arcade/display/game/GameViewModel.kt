@@ -23,11 +23,13 @@ import dev.zacsweers.metro.SingleIn
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 @SingleIn(AppScope::class)
@@ -167,51 +169,57 @@ fun GamePresenter(
     LaunchedEffect(active, game) {
         if (!active) return@LaunchedEffect
         withContext(Dispatchers.Default) {
-            game?.start { event ->
-                when (event) {
-                    is Game.Event.Complete -> {
-                        complete = event
-                    }
+            try {
+                game?.start { event ->
+                    when (event) {
+                        is Game.Event.Complete -> {
+                            complete = event
+                        }
 
-                    is Game.Event.Start -> {
-                        track = event.track
-                        drivers.clear()
-                        for ((index, name) in event.drivers.withIndex()) {
-                            val position = event.track.positions[index]
-                            drivers.add(
-                                GameModel.DriverState(
-                                    name = name,
-                                    x = position.location.x,
-                                    y = position.location.y,
-                                    heading = position.heading,
+                        is Game.Event.Start -> {
+                            track = event.track
+                            drivers.clear()
+                            for ((index, name) in event.drivers.withIndex()) {
+                                val position = event.track.positions[index]
+                                drivers.add(
+                                    GameModel.DriverState(
+                                        name = name,
+                                        x = position.location.x,
+                                        y = position.location.y,
+                                        heading = position.heading,
+                                    )
                                 )
-                            )
+                            }
+                        }
+
+                        is Game.Event.Update -> {
+                            for ((index, update) in event.drivers.withIndex()) {
+                                val driver = drivers[index].copy(
+                                    x = update.x,
+                                    y = update.y,
+                                    heading = update.heading,
+                                    drawRequests = update.debug?.drawRequests.orEmpty()
+                                )
+                                update.debug?.stdout?.let { driver.output.append(it) }
+                                update.debug?.stderr?.let { driver.output.append(it) }
+                                drivers[index] = driver
+                            }
                         }
                     }
 
-                    is Game.Event.Update -> {
-                        for ((index, update) in event.drivers.withIndex()) {
-                            val driver = drivers[index].copy(
-                                x = update.x,
-                                y = update.y,
-                                heading = update.heading,
-                                drawRequests = update.debug?.drawRequests.orEmpty()
-                            )
-                            update.debug?.stdout?.let { driver.output.append(it) }
-                            update.debug?.stderr?.let { driver.output.append(it) }
-                            drivers[index] = driver
-                        }
-                    }
+                    // This must be at the end!
+                    // The ticker controls when the game engine can *compute* the next event,
+                    // not when we can *consume* the next game engine event.
+                    // This makes sure debug mode can be enabled while paused,
+                    // and we will see debug information on the very next tick.
+                    ticker.receive()
                 }
-
-                // This must be at the end!
-                // The ticker controls when the game engine can *compute* the next event,
-                // not when we can *consume* the next game engine event.
-                // This makes sure debug mode can be enabled while paused,
-                // and we will see debug information on the very next tick.
-                ticker.receive()
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                e.printStackTrace() // TODO proper logging?
+            } finally {
+                active = false
             }
-            active = false
         }
     }
 
@@ -222,7 +230,7 @@ fun GamePresenter(
                 val startTime = TimeSource.Monotonic.markNow()
                 var targetTime = 0.seconds
 
-                while (true) {
+                while (isActive) {
                     val currentTime = startTime.elapsedNow()
                     val delay = targetTime - currentTime
                     if (delay > Duration.ZERO) delay(delay)
