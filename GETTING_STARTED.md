@@ -27,13 +27,13 @@ Most interactions with the application happen through its menu:
       restarts.
     * Download - Downloads a track from the server to use locally. Server must be running at `localhost:8080`.
 * Settings
-    * Watch - Opens a directory selector and adds the directory to a list of "watched" directories for `.wasm` files.
+    * Watched Directories - Opens a directory selector and adds the directory to a list of "watched" directories for `.wasm` files.
       When a new race dialog is opened, the directories will be loaded as the "Available Drivers" section in the dialog.
 
 ## Building a Driver
 
 To create your own driver for racing, you need to build a Wasm WASI (preview 1) program, which exports the needed
-functions. For the simplest approach, there are a few available samples which can be either be copied or overwritten.
+functions. For the simplest approach, there are a few available samples which can either be copied or overwritten.
 Each of these samples extend the `Driver` abstract class to help implement the required functions.
 
 * [Snail](/arcade-player-samples/snail/README.md): A very basic driver, which slowly moves to the next checkpoint.
@@ -60,6 +60,14 @@ required checkpoint, and provides a way to control (`Controls`) the throttle and
 Called before a race starts. Provides information about the race, including track information and number of laps.
 Helpful to perform one-time calculations for the race, for example, to find the racing line of the track.
 
+#### `fun onCar(car: Car)`
+
+[//]: # (TODO: provides information about the other cars in the race)
+
+#### `fun onDraw(canvas: Canvas)`
+
+[//]: # (TODO: allows drawing shapes on the track for visual debugging)
+
 ### Throttle and Steering
 
 Your driver has two ways to control its car: throttle and steering.
@@ -71,7 +79,13 @@ deceleration. The throttle is specified as a floating-point number (`Double`) be
 means maximum speed and `-1.0` means maximum reverse speed.
 
 For the specific speed physics,
-[take a look at the code](/arcade-player/src/commonMain/kotlin/dev/bnorm/arcade/rally/Physics.kt#L18).
+[take a look at the code](/arcade-player/src/commonMain/kotlin/dev/bnorm/arcade/rally/Physics.kt#L19).
+
+[//]: # (TODO: add more drafting boost information)
+
+If drafting behind another car the throttle may be set to a value higher than `1.0`. Drafting behind another car enables
+a speed boost which can be used to more easily pass another car. However, this speed boost will disappear once the car
+is passed, and may be given to the passed car!
 
 #### Steering
 
@@ -81,7 +95,7 @@ understeer may occur if the steering is too far in either direction. This means 
 radius, a smaller steering value may need to be specified.
 
 For the specific turning physics,
-[take a look at the code](/arcade-player/src/commonMain/kotlin/dev/bnorm/arcade/rally/Physics.kt#L77).
+[take a look at the code](/arcade-player/src/commonMain/kotlin/dev/bnorm/arcade/rally/Physics.kt#L95).
 
 ### Checkpoints
 
@@ -101,7 +115,7 @@ object Sample : Driver() {
         this.track = race.track
     }
 
-    override fun move(car: Car, controls: Controls) {
+    override fun onTurn(car: Car, controls: Controls) {
         // Don't worry about breaking for corners, just drive slow... for now!
         controls.throttle = 0.25
 
