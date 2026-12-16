@@ -5,6 +5,7 @@ import dev.bnorm.arcade.driver.Track
 import dev.bnorm.arcade.geometry.Point
 import dev.bnorm.arcade.geometry.Vector
 import dev.bnorm.arcade.machine.Game
+import kotlinx.io.RawSource
 import kotlinx.io.buffered
 import kotlinx.io.readString
 import dev.bnorm.arcade.driver.Race as DriverRaceModel
@@ -23,7 +24,7 @@ class WasmGame(
         val raceModel = DriverRaceModel(track, laps)
         val drivers = modules.map { (name, module) -> module.createDriver(name) }
 
-        onEvent(Game.Event.Start(track, drivers.map { it.name }))
+        onEvent(Game.Event.Start(track, modules.map { it.first }))
 
         val gameState = GameState(
             track = track,
@@ -47,6 +48,7 @@ class WasmGame(
                 state.driver.onRace(raceModel)
             }
 
+            // Initial update for all drivers.
             onEvent(
                 Game.Event.Update(
                     drivers = gameState.driverStates.map { it.toDriverUpdate() },
@@ -96,10 +98,13 @@ class WasmGame(
                 onEvent(
                     Game.Event.Update(
                         drivers = gameState.driverStates.map { state ->
+                            // Skip
+                            if (state.finished) return@map null
+
                             state.toDriverUpdate(
                                 Game.Event.Update.Driver.Debug(
-                                    stdout = state.driver.stdout.buffered().readString().takeIf { it.isNotEmpty() },
-                                    stderr = state.driver.stderr.buffered().readString().takeIf { it.isNotEmpty() },
+                                    stdout = state.driver.stdout.readAll().takeIf { it.isNotEmpty() },
+                                    stderr = state.driver.stderr.readAll().takeIf { it.isNotEmpty() },
                                     drawRequests = when (driverDebug.isDrawingEnabled(state.driver.name)) {
                                         true -> state.driver.onDraw()
                                         false -> emptyList()
@@ -120,6 +125,10 @@ class WasmGame(
             .associate { state -> state.driver.name to Game.Event.Complete.Result(state.lapTimes) }
         onEvent(Game.Event.Complete(results))
     }
+}
+
+private fun RawSource.readAll(): String {
+    return buffered().use { source -> source.readString() }
 }
 
 private fun DriverState.toDriverUpdate(debug: Game.Event.Update.Driver.Debug? = null): Game.Event.Update.Driver {

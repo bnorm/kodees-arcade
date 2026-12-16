@@ -4,7 +4,7 @@ import dev.bnorm.arcade.geometry.Angle
 import dev.bnorm.arcade.geometry.atan2
 
 class DriverState(
-    val driver: WasmDriver,
+    driver: WasmDriver,
     var x: Double,
     var y: Double,
     var heading: Angle,
@@ -13,7 +13,16 @@ class DriverState(
     var lap: Int = 0,
     var lapTimes: MutableList<Long> = mutableListOf(),
     var finished: Boolean = false,
+    var error: Throwable? = null,
 ) {
+    val driver: WasmDriver = SafeWasmDriver(
+        driver,
+        onError = {
+            finished = true
+            error = it
+        },
+    )
+
     fun angleTo(other: DriverState): Angle {
         return atan2(other.y - y, other.x - x)
     }
