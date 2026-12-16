@@ -29,7 +29,9 @@ interface Game {
         @Serializable
         @SerialName("Update")
         class Update(
-            val drivers: List<Driver>,
+            // Driver information in the same index order as 'Event.Start'.
+            // 'null' indicates no update for that driver.
+            val drivers: List<Driver?>,
         ) : Event {
             @Serializable
             class Driver(

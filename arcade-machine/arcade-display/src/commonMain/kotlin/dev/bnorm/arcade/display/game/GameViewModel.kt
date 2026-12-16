@@ -194,6 +194,8 @@ fun GamePresenter(
 
                         is Game.Event.Update -> {
                             for ((index, update) in event.drivers.withIndex()) {
+                                if (update == null) continue
+
                                 val driver = drivers[index].copy(
                                     x = update.x,
                                     y = update.y,
