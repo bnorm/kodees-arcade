@@ -80,6 +80,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.nameWithoutExtension
 import io.github.vinceglb.filekit.readBytes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -144,6 +145,13 @@ class RaceWizardScreen(
             WasmModule(file.readBytes())
         }
         drivers.add(SelectedDriver(pickDriverName(file.nameWithoutExtension), module))
+    }
+
+    private fun selectDriverFile(name: String, bytes: ByteArray) {
+        val module = compilerScope.async {
+            WasmModule(bytes)
+        }
+        drivers.add(SelectedDriver(pickDriverName(name), module))
     }
 
     private fun selectDriverDownload(name: String, id: DriverId, version: Version) {
@@ -243,7 +251,8 @@ class RaceWizardScreen(
                         }
                     serverDrivers.clear()
                     serverDrivers.addAll(foundVersions)
-                } catch (_: Throwable) {
+                } catch (e: Throwable) {
+                    if (e is CancellationException) throw e
                 }
             }
 
@@ -448,6 +457,15 @@ class RaceWizardScreen(
             Text("Available Drivers:", style = MaterialTheme.typography.titleLarge)
             if (availableDriverViewModel != null) {
                 val model by availableDriverViewModel.models.collectAsState()
+                for (bundled in model.bundled) {
+                    Button(
+                        onClick = {
+                            selectDriverFile(bundled.name, bundled.bytes)
+                        }
+                    ) {
+                        Text(bundled.name)
+                    }
+                }
                 for (watched in model.watched) {
                     for (driver in watched.drivers) {
                         Button(

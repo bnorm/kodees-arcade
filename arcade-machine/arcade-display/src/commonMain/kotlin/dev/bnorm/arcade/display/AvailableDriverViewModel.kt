@@ -11,8 +11,14 @@ interface AvailableDriverViewModel {
 }
 
 class AvailableDriverModel(
+    val bundled: List<Bundled>,
     val watched: List<Watched>,
 ) {
+    class Bundled(
+        val name: String,
+        val bytes: ByteArray,
+    )
+
     class Watched(
         val key: String,
         val directory: PlatformFile,

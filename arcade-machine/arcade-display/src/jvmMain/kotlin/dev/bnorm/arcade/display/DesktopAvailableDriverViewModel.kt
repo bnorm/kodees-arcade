@@ -2,9 +2,11 @@ package dev.bnorm.arcade.display
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import dev.bnorm.arcade.Cache
+import dev.bnorm.arcade.display.asset.driver.DriverSamples
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -55,6 +57,16 @@ fun AvailableDriverPresenter(
         }
     }
 
+    val bundled = remember {
+        mutableStateListOf<AvailableDriverModel.Bundled>()
+    }
+
+    LaunchedEffect(Unit) {
+        bundled.add(AvailableDriverModel.Bundled("Snail (bundled)", DriverSamples.readSnail()))
+        bundled.add(AvailableDriverModel.Bundled("Kodee (bundled)", DriverSamples.readKodee()))
+        bundled.add(AvailableDriverModel.Bundled("Farris (bundled)", DriverSamples.readFarris()))
+    }
+
     LaunchedEffect(events) {
         events.collect { event ->
             when (event) {
@@ -73,6 +85,7 @@ fun AvailableDriverPresenter(
     }
 
     return AvailableDriverModel(
+        bundled = bundled,
         watched = keys.mapNotNull {
             val directory = cache[it] ?: return@mapNotNull null
             AvailableDriverModel.Watched(
