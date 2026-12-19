@@ -1,7 +1,7 @@
 [versions]
 clikt = "5.2.1"
 compose-jb = "1.13.0"
-compose-material3 = "1.9.0"
+compose-material3 = "1.13.0"
 compose-navigation3 = "1.2.0"
 exposed = "1.6.1"
 filekit = "0.17.1"
